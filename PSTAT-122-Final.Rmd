@@ -1,0 +1,174 @@
+---
+title: "PSTAT 122 Final"
+author: "Chase Clayton"
+date: "2024-12-07"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction
+Sports have been enjoyed in a variety of ways from the days of the Roman Colosseum all the way into today where people can simply watch at home on the television.  Sports have been an avenue for people to gain meaningful experiences and connect with others in way way they otherwise would not have(Rodgers et al. 2018).  In order for people to enjoy sports they need to be able to enjoy the space they are in.  These preferences give the audience a sense of control and allows them to focus on the game and not the world around them(Nurkka et al. 2013). Across studies it has been proven that watching sports positively impacts peoples well being along with brain activity(Kinoshita-Nakagawa-Sato et al. 2024). It's also important to maximize your enjoyment from home because this is where a majority of sports are watched. For example in 2011 Nielson data indicated that nine of the top ten rated shows on television were sporting events(Harden et al. 2011)   If sports have such a positive impact on peoples interations, memories, and health then it's important they're being enjoyed in the correct manner.  The aim of this study is to answer the question, "whether it be eating along, watching with friends, or simply focusing on the game, what is the best way to enjoy a football game?"
+
+I hypothesized that:
+
+1. Watching in a group setting would be beneficial to the overall enjoyment of the game.
+
+2. Conversing would increase enjoyment while in a group setting, but decrease enjoyment when the subject is watching alone.
+
+3. The best way to enjoy the game alone would be to stay focused on the game.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Methods
+My data was obtained by myself and four friends giving us five blocks(One per person). My two factors for this experiment were watching the game alone, and watching in a group setting of 3-8 people. Each of my factors had the same three levels of eating while watching, conversing while watching, and simply focusing on the game.  Our conversing option while the subject was watching alone was for them to actively make comments and jot down any notes or ideas on the game as it was happening. Each person would watch a game of football while changing and going through every factor and level combination.  They would then rate their enjoyment level of each factor combination and send me their numbers which i compiled on my notes app.  
+
+(Need two photos collected on Sunday)
+
+
+
+
+
+
+
+
+
+
+### Data
+
+```{r}
+enjoyment <- c(6, 7, 7, 5, 8, 6, 7, 7, 6, 8,
+               5, 8, 4, 9, 5, 7, 6, 9, 5, 8,
+               6, 6, 7, 6, 8, 9, 7, 9, 5, 9)
+activity <- c(rep("Focus", 10),
+              rep("Conversing", 10),
+              rep("Eating", 10))
+setting <- rep(c("1", "2"), 15)
+person <- rep(c("1", "1", "2", "2", "3", "3", "4", "4", "5", "5"), 3)
+
+mainData <- data.frame(
+  enjoyment = enjoyment,
+  activity = activity,
+  setting = setting,
+  person = person
+)
+library(knitr)
+knitr::kable(mainData)
+```
+
+```{r}
+model1 <- lm(enjoyment ~ setting + activity + activity*setting + person, data=mainData)
+model2 <- lm(enjoyment ~ person, data=mainData)
+model3 <- lm(enjoyment ~ activity + setting, data = mainData)
+model4 <- lm(enjoyment ~ setting + person, data=mainData)
+model5 <- lm(enjoyment ~ setting + activity + person, data = mainData)
+anova(model2, model1)
+anova(model3, model1)
+anova(model4, model1)
+anova(model5, model1)
+```
+
+1. Overall is significant.
+2. p-value for activity and its interaction with setting is 0.025, We don't find it statistically significant that the level of activity and its interaction with the setting and can't prove it has an impact on enjoy ability
+3. p-value for setting and its interaction with activity is 0.02046, We don't find it statistically significant that the level of setting and its interaction with the activity and can't prove it has an impact on enjoy ability
+4. p-value for interaction itself is 0.006692, which is statistically significant
+Should be compared to Bonferroni-adjusted level of 0.05/3 of 0.0167
+
+Assumptions are Normality of data, no structure to the data e.g. do values systematically tend to go up or down as the data are collected over time, and equal variances.
+
+```{r}
+qqnorm(model1$residuals)
+qqline(model1$residuals)
+shapiro.test(model1$residuals)
+hist((model1$residuals), xlab = 'residuals', main = 'Enjoyment residuals')
+
+x <- 1:length(model1$residuals)
+plot(model1$residuals - x, main = "Residuals versus order of data collection")
+
+plot(model1$residuals - model1$fitted.values,
+     xlab = "fitted values", ylab = "residuals", cex.lab=2,
+     main="Residuals vs fitted values", cex.main=2)
+```
+Our data shows some signs that it has some time-order effects.  Therefore our data might not be independent which is a problem. We must use a permutation test.  
+
+ 
+```{r, cache=TRUE}
+perm_F <- NA
+reps <- 10000
+for(i in 1:reps){
+perm_data <- mainData
+perm_data$enjoyment <- sample(mainData$enjoyment)
+perm_model2 <- lm(enjoyment ~ setting + activity + activity*setting + person, data=perm_data)
+perm_model3 <- lm(enjoyment ~ person, data=perm_data)
+perm_F[i] <- anova(perm_model3, perm_model2)$F[2]
+}
+sum(perm_F >= anova(model2, model1)$F[2]) / reps
+```
+Perm test backs us our linear model data for total effect. 
+
+```{r, cache=TRUE}
+perm_F <- NA
+reps <- 10000
+for(i in 1:reps){
+perm_data <- mainData
+perm_data$enjoyment <- sample(mainData$enjoyment)
+perm_model2 <- lm(enjoyment ~ setting + activity + activity*setting + person, data=perm_data)
+perm_model3 <- lm(enjoyment ~ activity + setting, data=perm_data)
+perm_F[i] <- anova(perm_model3, perm_model2)$F[2]
+}
+sum(perm_F >= anova(model3, model1)$F[2]) / reps
+```
+
+```{r, cache=TRUE}
+perm_F <- NA
+reps <- 10000
+for(i in 1:reps){
+perm_data <- mainData
+perm_data$enjoyment <- sample(mainData$enjoyment)
+perm_model2 <- lm(enjoyment ~ setting + activity + activity*setting + person, data=perm_data)
+perm_model3 <- lm(enjoyment ~ setting + person, data=perm_data)
+perm_F[i] <- anova(perm_model3, perm_model2)$F[2]
+}
+sum(perm_F >= anova(model4, model1)$F[2]) / reps
+```
+
+```{r, cache=TRUE}
+perm_F <- NA
+reps <- 10000
+for(i in 1:reps){
+perm_data <- mainData
+perm_data$enjoyment <- sample(mainData$enjoyment)
+perm_model2 <- lm(enjoyment ~ setting + activity + activity*setting + person, data=perm_data)
+perm_model3 <- lm(enjoyment ~ setting + activity + person, data=perm_data)
+perm_F[i] <- anova(perm_model3, perm_model2)$F[2]
+if(is.na(perm_F[i])){
+  perm_F[i] <- 0
+}
+
+sum(perm_F >= anova(model5, model1)$F[2]) / reps
+```
+

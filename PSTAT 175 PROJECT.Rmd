@@ -1,0 +1,161 @@
+---
+title: "PSTAT 175 Project"
+author: "Chase Clayton"
+date: "2025-05-31"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, warning = FALSE, message=FALSE}
+library(tinytex)
+library(knitr)
+library(KMsurv)
+library(survival)
+library(survminer)
+
+data <- whas500 <- read.table("C:/Users/2chas/Downloads/175 Project/whas500.dat", quote="\"", comment.char="", header = FALSE)
+
+colnames(data) <- c("id", "age", "gender", "hr", "sysbp", "diasbp", "bmi", "cvd",
+                    "afb", "sho", "chf", "av3", "miord", "mitype", "year",
+                    "admitdate", "disdate", "fdate", "los", "dstat", "lenfol", "fstat")
+
+
+variable_info <- data.frame(
+  Variable = c("id", "age", "gender", "hr", "sysbp", "diasbp", "bmi", "cvd",
+               "afb", "sho", "chf", "av3", "miord", "mitype", "year",
+               "admitdate", "disdate", "fdate", "los", "dstat", "lenfol", "fstat"),
+  
+  Description = c(
+    "Identification Code (1–500)",
+    "Age at Hospital Admission (years)",
+    "Gender (0 = Male, 1 = Female)",
+    "Initial Heart Rate (beats per minute)",
+    "Initial Systolic Blood Pressure (mmHg)",
+    "Initial Diastolic Blood Pressure (mmHg)",
+    "Body Mass Index (kg/m^2)",
+    "History of Cardiovascular Disease (0 = No, 1 = Yes)",
+    "Atrial Fibrillation (0 = No, 1 = Yes)",
+    "Cardiogenic Shock (0 = No, 1 = Yes)",
+    "Congestive Heart Complications (0 = No, 1 = Yes)",
+    "Complete Heart Block (0 = No, 1 = Yes)",
+    "MI Order (0 = First, 1 = Recurrent)",
+    "MI Type (0 = Non Q-wave, 1 = Q-wave)",
+    "Cohort Year (1 = 1997, 2 = 1999, 3 = 2001)",
+    "Hospital Admission Date (mm/dd/yyyy)",
+    "Hospital Discharge Date (mm/dd/yyyy)",
+    "Date of Last Follow-up (mm/dd/yyyy)",
+    "Length of Hospital Stay (days)",
+    "Discharge Status (0 = Alive, 1 = Dead)",
+    "Total Length of Follow-up (days from admission)",
+    "Vital Status at Last Follow-up (0 = Alive, 1 = Dead)"
+  ),
+  
+  stringsAsFactors = FALSE
+)
+
+surv_obj <- Surv(time = data$lenfol, event = data$fstat)
+
+km_fit <- survfit(surv_obj ~ gender, data = data)
+
+ggsurvplot(km_fit,
+           data = data,
+           conf.int = TRUE,
+           legend.labs = c("Male", "Female"),
+           legend.title = "Gender",
+           palette = c("#0072B2", "#D55E00"),
+           xlab = "Total Length of Follow-up (days from admission)",
+           ylab = "Survival Probability",
+           title = "Kaplan-Meier Survival Curve by Gender",
+           risk.table.title = "Number at Risk",
+           ggtheme = theme_minimal(base_size = 12) +
+             theme(panel.grid.minor = element_blank(),
+                   plot.title = element_text(hjust = 0.5)))
+
+
+
+```
+
+# 3 Check Proportional Hazards Assumptions
+
+## Log-log
+
+```{r}
+surv_obj <- Surv(time = data$lenfol, event = data$fstat)
+
+
+km_fit <- survfit(surv_obj ~ gender, data = data)
+
+
+ggsurvplot(
+  km_fit, data = data,
+  fun = "cloglog",  
+  conf.int = FALSE,
+  legend.title = "Gender",
+  legend.labs = c("Male", "Female"),
+  xlab = "log(Time in Days)",
+  ylab = "log(-log(Survival Probability))",
+  ggtheme = theme_minimal()
+)
+
+
+
+```
+
+The lines for our separate genders are very parallel and only diverge toward the beginning of the data when we have the smallest sample size. This gives us even more evidence that our hazard models are appropriate. 
+
+```{r}
+surv_obj <- Surv(time = data$lenfol, event = data$fstat)
+
+
+km_fit <- survfit(surv_obj ~ cvd, data = data)
+
+
+ggsurvplot(
+  km_fit, data = data,
+  fun = "cloglog",  
+  conf.int = FALSE,
+  legend.title = "Age",
+  xlab = "log(Time in Days)",
+  ylab = "log(-log(Survival Probability))",
+  ggtheme = theme_minimal()
+)
+```
+
+Our two log-log plots show very parallel lines. This is giving us more confidence that our hazard models are appropriate. 
+
+## Cox ZPH Models
+
+
+```{r}
+cox.full <- coxph(surv_obj ~ diasbp + bmi + hr + age + chf + year + sho, data = data)
+zph.result.full <- cox.zph(cox.full)
+print(zph.result.full)
+
+```
+We receive a p-value of 0.0341 for our Cox ZPH model and because our p-value is less than 0.05 we know our hazard assumptions have been violated. This tells us that the effect of our predictors do not meet the assumptions of the PH. However, we see our variables that do not violate our Cox ZPH test telling us that BMI, Age, Gender, Initial Diastolic Blood Pressure, Heart Rate, and Congestive Heart Complications all follow our assumptions of PH.
+
+```{r}
+plot(zph.result.full)
+```
+
+These plots show that most of our covariates follow the proportional hazard assumptions. We can see the solid lines are flat, and showing no trend for Initial Diastolic Blood Pressure, BMI, Heart Rate, Age, and year. Our graphs for cardiogenic shock and congestive heart complications are a little bendy, however I believe it is okay for Congestive Heart Complications as it is only bendy at the very beginning. For cardiogenic shock it tells us the same thing our COx ZPH model told us. 
+
+```{r}
+data$log_time <- log(data$lenfol)
+cox.fulls <- coxph(surv_obj ~ diasbp + bmi + hr + age + chf + year + sho:log_time + sho, data = data)
+
+anova(cox.full, cox.fulls, test = "LRT")
+```
+
+By comparing our original model and our new model using cardiogenic shock as a time-varying covariate, we can confirm that it violates proportional hazards because we see a significant improvement in our p-value for the model. We also find that a time-varying covariate is beneficial to our model.
+
+## Cluster Model
+```{r}
+cox_frailty <- coxph(surv_obj ~ diasbp + bmi + hr + age + chf + frailty(year) + sho, data = data)
+anova(cox.full, cox_frailty, test = "LRT")
+```
+
+We wondered if there would be a cluster for one of the given years. We tested using a likelihood ratio test between our original model and our cluster model and were given a p-value of 0.6512 telling us that there is little to no fraility in our model. This ultimatly means the year to year differences are very small, or nonexistant.

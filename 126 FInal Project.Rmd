@@ -1,0 +1,149 @@
+---
+title: "Final Project"
+author: "Chase Clayton"
+date: "2024-11-05"
+output: 
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Part 1
+
+### Variables
+Our five variables used in this part of the project will be carat, depth, table, cut, and clarity.  Our 2 categorical variables are cut and clarity.  Our cut variable represents the quality of the cut of diamond, such as "Fair", "Good", "Very Good", "Premium", and "Ideal". Our clarity variable represents the visual clarity of the diamond including blemishes.  Our three independent quantities are carat, depth, and table.  The carat represents the weight of the diamond ranging from 0.20 to 5.01.  Our depth variable represents the measurement of the height of the diamond ranging from 43.0 to 79.0.  The table variable represents the width of the diamond of the top facet ranging from 43.0 to 95.0.  
+
+### Observational unit
+Our observation unit, or row is an individual diamond.  Each diamond will have data about its specific attributes.  We will be analyzing 500 diamonds, or observational units. 
+
+## Summary Statistics
+
+```{r, warning=FALSE, fig.show='hold', out.width="50%", message=FALSE}
+library(readr)
+library(dplyr)
+Diamonds_Full <- read_csv("C:/Users/2chas/Downloads/Diamonds Prices2022.csv (1).zip", show_col_types = FALSE)
+set.seed(1023)
+Diamonds <- Diamonds_Full%>%sample_n(500)
+head(Diamonds, 4)
+carats <- Diamonds$carat 
+cuts <- Diamonds$cut
+color <- Diamonds$color
+depth <- Diamonds$depth
+price <- Diamonds$price
+plot(Diamonds$carat, Diamonds$price)
+plot(Diamonds$depth, Diamonds$price)
+plot(Diamonds$table, Diamonds$price)
+hist(Diamonds$price)
+plot(Diamonds$carat, Diamonds$depth)
+
+library(skimr)
+skim(Diamonds)
+mod=lm(price ~ factor(cut) + factor(clarity) + depth + carat + table, data=Diamonds)
+summary(mod)
+```
+
+By examining the graphs we can see the effects of our variables on the price of the diamond.  Our depth and table graphs tells us very little as the price doesn't seem to rise or lower as the depth gets larger. However, our carat graph shows a undeniable rise in price as the carat value raises. By looking at our data table we first see that we have a R squared value of 0.889.  This value is good, because it shows that 89 percent of the variance in price can be explained using our variables. We can also see by the t-value of the carat variable, that it is extremely statistically significant.  We can also see by its large positive estimate value that it has a very positive effect on the price.  Our depth and cut variables don't seem to have too much effect on the diamonds, as they have p-values larger than 0.05, meaning they are not statistically significant. Our table value seems to have some effect, as it still have a p-value less than 0.05.  It also seems as though our clarity variable has some substantial effect with high t-values and low p-values.  I was also interested to see if depth and carat had any correlation, but by looking at the graph there doesn't seem to be any.
+
+
+
+### Final Comments
+I had some difficulty at first with getting the diamonds data file into R which surprised me.  Normally inputting from excel is easy, but for some reason it wasn't working so I had to convert into as csv file which ended up working.  I was also surprised by how little of an effect much of the variables had on the prices of diamonds.  It also surprised me how little the graphs showed, as the only fully helpful graph was the carat graph.  The sampling went fine, I just set a seed to make sure my data stayed consistent.  I do believe I got a representative sample, as I used 500 random diamonds from the population in my experiment.  
+
+
+
+# Part 2
+
+```{r, warning=FALSE, fig.show='hold', out.width="50%" }
+plot(fitted(mod), residuals(mod), xlab = "Fitted", ylab = "Residuals")
+abline(h=0, col="red")
+qqnorm(residuals(mod), ylab = 'Residuals', main="")
+qqline(residuals(mod))
+lev=hatvalues(mod)
+n<-length(lev)
+p<-dim(model.matrix(mod))[2]
+dat=data.frame(index=seq(n),leverage=lev)
+plot(leverage~index,col="white",data=dat,pch=NULL)
+text(leverage~index,labels = index,data=dat,cex=0.9,font=2)
+abline(h=(p)/n,col ="blue")
+abline(h=3*(p)/n,col="red")
+abline(h=2*(p)/n,col="orange")
+r=rstandard(mod)
+r.a<- abs(r)
+data2=data.frame(index=seq(n), resi= r.a)
+plot(r.a~index,col="white",data=data2,pch=NULL,ylim=c(0,3.5))
+text(r.a~index,labels = index,data=data2,cex=0.9,font=2)
+abline(h=3,col="red")
+d=cooks.distance(mod)
+data3=data.frame(index=seq(length(r)), distance=d)
+plot(distance~index,col="white",data=data3,pch=NULL,ylim=c(0,0.35))
+text(distance~index,labels = index,data=data3,cex=0.9,font=2)
+abline(h=4/n,col="red")
+par(mfrow=c(2,2))
+plot(mod, c(1,2,4,5))
+
+```
+
+```{r, warning=FALSE}
+library(MASS)
+sum(Diamonds$price <= 0) == 0
+boxcox(mod, plotit = TRUE)
+Diamonds$price.new = Diamonds$price^(0.2)
+newMod <- lm(Diamonds$price.new ~ factor(cut) + factor(clarity) + depth + carat + table, data=Diamonds)
+plot(newMod, c(1,2,4,5))
+
+```
+
+Here we can see a problem in our data, as our residuals show non-normality and are going to cause us to have to change our model in order to make it better.  We can also see that we have some very influential points in our data set.  One way to fix these problems in our dataset would be to make it smaller, or we could transform our data set.
+
+
+```{r}
+library(MASS)
+#step wise Regression
+full_mod = lm(price ~ factor(cut) + factor(clarity) + depth + carat + table, data=Diamonds)
+none_mod =lm(price ~ 1, Diamonds)
+## Based on AIC - We set k=2
+stepMod <- stepAIC(none_mod, scope=list(upper=full_mod), direction="forward", k=2)
+summary(stepMod)
+```
+What our data is telling us here is that the model that would be best fit for our price of a diamond would include our predictors carat, clarity, and table.  Now we can re-run our residual data.  
+```{r}
+library(dplyr)
+library(MASS)
+Diamonds$price.new = Diamonds$price^(0.2)
+newMod <- lm(Diamonds$price.new ~ factor(cut) + factor(clarity) + depth + carat + table, data=Diamonds)
+
+newMod1 <- lm(price.new ~  factor(clarity) + carat + table, data=Diamonds)
+cooks <- cooks.distance(newMod1)
+threshold <- 2/nrow(Diamonds)
+Diamonds_clean <- Diamonds %>%
+  mutate(cooksDistance = cooks) %>%
+  filter(cooksDistance <= threshold) 
+newModClean <- lm(price.new ~  factor(clarity) + carat + table, data=Diamonds_clean)
+sum(Diamonds_clean$price <= 0) == 0
+boxcox(newModClean, plotit = TRUE)
+Diamonds_clean$price.newest = Diamonds_clean$price.new^(2)
+newModCleaned <- lm(price.newest ~ factor(clarity) + carat + table, data=Diamonds_clean)
+
+
+plot(newModCleaned, c(1,2,4,5))
+summary(newModCleaned)
+
+```
+
+At this point we have taken our outlying values with high negative influence over our model out, along with having already taken out the coefficients that have no effect on our linear model.  This has vastly approved our regression model giving us a R squared value of 0.976.  This means that 96.3 percent of the variance in price can be explained by our model.  Our adjusted R squared value is also very high, telling us that we don't have too many variables either.  We are also getting a statistically significant value for all of our coefficients along with our F test.  We have also fixed the normality of our residuals by using the box cox method, along with removing our very large cooks distance values.  
+
+## Multicollinearity
+
+```{r}
+plot(Diamonds$carat, Diamonds$depth)
+plot(Diamonds$depth, Diamonds$table)
+plot(Diamonds$table, Diamonds$carat)
+```
+These plots of our variables show us evidence that they have no correlation and our original model is without multicollinearity.  We can also see that our current variables do not have multicollinearity, which lets us know we still have a true model
+
+## Conclusions/Final Comments
+After completing this portion of the final project I now feel as though I know how to create and perfect a multi-variable linear regression model.  I found it very interesting that changing our variables, using cooks test, fixing our residuals, and everything else would have such an impact on our R squared.  The part of this project I found the most challenging was figuring out how to adjust our regression model using the boxcox method.  Once I figured it out it helped my model immensely.  
+
